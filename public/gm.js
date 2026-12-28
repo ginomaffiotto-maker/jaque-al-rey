@@ -5,15 +5,15 @@ const A = () => globalThis.Ajedrez;
 const RUTA = 'sf/stockfish.js', VAL = [0, 100, 320, 330, 500, 900, 0];
 
 export const MAESTROS = [
-  { id: 'spassky', n: 'Borís Spassky', corto: 'Spassky', elo: 2200, p: 2, d: 'Campeón mundial de 1969 a 1972. Jugó el famoso match de Reikiavik contra Fischer.', estilo: 'Equilibrado y activo: sabe jugar de todo.' },
-  { id: 'tal', n: 'Mijaíl Tal', corto: 'Tal', elo: 2275, p: 3, d: 'Campeón mundial en 1960, con 23 años. Le decían el Mago de Riga.', estilo: 'Sacrificios y ataque al rey.' },
-  { id: 'polgar', n: 'Judit Polgár', corto: 'Polgár', elo: 2350, p: 5, d: 'Gran maestra a los 15 años. Llegó a estar entre los diez mejores del mundo.', estilo: 'Táctica e iniciativa.' },
-  { id: 'karpov', n: 'Anatoli Kárpov', corto: 'Kárpov', elo: 2425, p: 4, d: 'Campeón mundial de 1975 a 1985, y campeón de la FIDE de 1993 a 1999.', estilo: 'Le quita casillas al rival y arriesga poco.' },
-  { id: 'fischer', n: 'Bobby Fischer', corto: 'Fischer', elo: 2500, p: 3, d: 'Campeón mundial de 1972 a 1975. Ganó el campeonato de Estados Unidos con 14 años.', estilo: 'Claridad, precisión y piezas activas.' },
-  { id: 'anand', n: 'Viswanathan Anand', corto: 'Anand', elo: 2575, p: 2, d: 'Primer gran maestro de la India y campeón mundial indiscutido de 2007 a 2013.', estilo: 'Dinámico y muy rápido.' },
-  { id: 'caruana', n: 'Fabiano Caruana', corto: 'Caruana', elo: 2650, p: 1, d: 'Desafió a Carlsen por el título mundial en 2018. Las doce partidas clásicas fueron tablas.', estilo: 'Líneas concretas y mucha preparación.' },
-  { id: 'kasparov', n: 'Garri Kaspárov', corto: 'Kaspárov', elo: 2725, p: 5, d: 'Campeón mundial desde 1985, con 22 años, hasta el 2000.', estilo: 'Iniciativa y presión en el centro.' },
-  { id: 'carlsen', n: 'Magnus Carlsen', corto: 'Carlsen', elo: 2800, p: 6, d: 'Campeón mundial de 2013 a 2023. Alcanzó el ELO más alto de la historia: 2882.', estilo: 'Posiciones parejas, cambios y finales largos.' },
+  { id: 'spassky', n: 'Borís Spassky', corto: 'Spassky', elo: 2690, viejo: 2200, pico: '1971', p: 2, d: 'Campeón mundial de 1969 a 1972. Jugó el famoso match de Reikiavik contra Fischer.', estilo: 'Equilibrado y activo: sabe jugar de todo.' },
+  { id: 'tal', n: 'Mijaíl Tal', corto: 'Tal', elo: 2705, viejo: 2275, pico: 'enero de 1980', p: 3, d: 'Campeón mundial en 1960, con 23 años. Le decían el Mago de Riga.', estilo: 'Sacrificios y ataque al rey.' },
+  { id: 'polgar', n: 'Judit Polgár', corto: 'Polgár', elo: 2735, viejo: 2350, pico: 'julio de 2005', p: 5, d: 'Gran maestra a los 15 años. Llegó a estar entre los diez mejores del mundo.', estilo: 'Táctica e iniciativa.' },
+  { id: 'karpov', n: 'Anatoli Kárpov', corto: 'Kárpov', elo: 2780, viejo: 2425, pico: 'julio de 1994', p: 4, d: 'Campeón mundial de 1975 a 1985, y campeón de la FIDE de 1993 a 1999.', estilo: 'Le quita casillas al rival y arriesga poco.' },
+  { id: 'fischer', n: 'Bobby Fischer', corto: 'Fischer', elo: 2785, viejo: 2500, pico: '1972', p: 3, d: 'Campeón mundial de 1972 a 1975. Ganó el campeonato de Estados Unidos con 14 años.', estilo: 'Claridad, precisión y piezas activas.' },
+  { id: 'anand', n: 'Viswanathan Anand', corto: 'Anand', elo: 2817, viejo: 2575, pico: 'marzo de 2011', p: 2, d: 'Primer gran maestro de la India y campeón mundial indiscutido de 2007 a 2013.', estilo: 'Dinámico y muy rápido.' },
+  { id: 'caruana', n: 'Fabiano Caruana', corto: 'Caruana', elo: 2844, viejo: 2650, pico: 'octubre de 2014', p: 1, d: 'Desafió a Carlsen por el título mundial en 2018. Las doce partidas clásicas fueron tablas.', estilo: 'Líneas concretas y mucha preparación.' },
+  { id: 'kasparov', n: 'Garri Kaspárov', corto: 'Kaspárov', elo: 2851, viejo: 2725, pico: 'julio de 1999', p: 5, d: 'Campeón mundial desde 1985, con 22 años, hasta el 2000.', estilo: 'Iniciativa y presión en el centro.' },
+  { id: 'carlsen', n: 'Magnus Carlsen', corto: 'Carlsen', elo: 2882, viejo: 2800, pico: 'mayo de 2014', p: 6, d: 'Campeón mundial de 2013 a 2023. Alcanzó el ELO más alto de la historia.', estilo: 'Posiciones parejas, cambios y finales largos.' },
 ];
 
 // Pesos en centésimas de peón: cuánto "prefiere" cada rasgo. riesgo: cuánto estira la pérdida permitida.
@@ -171,11 +171,13 @@ function motivoDe(id, r) {
 
 // ---------- Elección ----------
 // Nivel: UCI_LimitStrength elige bestmove al azar entre sus propias líneas y no respeta la elección por estilo,
-// así que se regula acá: nodos, ruido y pérdida máxima dependen del ELO.
+// así que se regula acá: nodos, ruido y pérdida máxima dependen del ELO (2200 a 2900).
+// La recta de t sale de medir partidas contra Stockfish con UCI_Elo; es una equivalencia aproximada.
+// En MAESTROS, elo es el máximo oficial de la FIDE, pico la fecha y viejo el valor que traía el juego antes.
 export const _ajustes = { nodos: 1, pausa: 1, azar: Math.random, forzar: null };
 function nivel(id, elo) {
-  const P = PERFIL[id], t = Math.max(0, Math.min(1, (elo - 2200) / 600)), c = t ** 1.45;
-  return { nodos: Math.round(2600 * 7 ** c * P.ms * _ajustes.nodos), ms: Math.round(1000 * P.ms), tope: (72 - 50 * c) * P.riesgo, ruido: 30 * (1 - c) + 2, gusto: 1.8 - .6 * t, ..._ajustes.forzar };
+  const P = PERFIL[id], t = .19 + Math.max(0, Math.min(700, elo - 2200)) / 830, c = t ** 1.45;
+  return { nodos: Math.round(2600 * 7 ** c * P.ms * _ajustes.nodos), ms: Math.round(1000 * P.ms), tope: (72 - 50 * c) * P.riesgo, ruido: Math.max(1, 30 * (1 - c) + 2), gusto: 1.8 - .6 * t, ..._ajustes.forzar };
 }
 // Una posición de partida libre puede traer derechos de enroque imposibles: se limpian antes de dársela al motor.
 function fenLimpia(fen) {

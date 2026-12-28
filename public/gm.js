@@ -22,7 +22,7 @@ const PERFIL = {
   spassky: { riesgo: 1, ms: 1, w: { actividad: 14, centro: 10, ataque: 8, desarrollo: 8, sacrificio: 8 }, orden: 'actividad centro ataque desarrollo cambio restringe final solida' },
   tal: { riesgo: 1.3, ms: 1, w: { sacrificio: 60, real: 25, ataque: 26, jaque: 20, tactica: 10, cambio: -22, simplifica: -8, solida: -4 }, orden: 'ataque actividad centro desarrollo restringe cambio final solida' },
   polgar: { riesgo: 1.15, ms: 1, w: { tactica: 34, jaque: 16, ataque: 18, sacrificio: 24, gana: 10, actividad: 8, cambio: -10, simplifica: -4 }, orden: 'ataque actividad centro desarrollo cambio restringe final solida' },
-  karpov: { riesgo: .75, ms: 1, w: { restringe: 24, apriete: 1.6, solida: 14, sacrificio: -60, real: -25, jaque: -6 }, orden: 'restringe solida cambio centro final desarrollo actividad ataque' },
+  karpov: { riesgo: .75, ms: 1, w: { restringe: 24, apriete: 2.4, solida: 14, sacrificio: -60, real: -25, jaque: -6 }, orden: 'restringe solida cambio centro final desarrollo actividad ataque' },
   fischer: { riesgo: .7, ms: 1, w: { actividad: 20, centro: 6, desarrollo: 10, gana: 8 }, orden: 'actividad centro desarrollo cambio ataque final restringe solida' },
   anand: { riesgo: 1, ms: .6, w: { actividad: 16, tactica: 16, ataque: 12, jaque: 6, desarrollo: 8 }, orden: 'actividad ataque desarrollo centro cambio restringe final solida' },
   caruana: { riesgo: .65, ms: 1.1, w: { centro: 10, tactica: 6, solida: 5 }, orden: 'centro restringe cambio actividad ataque desarrollo final solida' },
@@ -174,8 +174,8 @@ function motivoDe(id, r) {
 // así que se regula acá: nodos, ruido y pérdida máxima dependen del ELO.
 export const _ajustes = { nodos: 1, pausa: 1, azar: Math.random, forzar: null };
 function nivel(id, elo) {
-  const P = PERFIL[id], t = Math.max(0, Math.min(1, (elo - 2200) / 600)), c = t ** 1.7;
-  return { nodos: Math.round(2600 * 7 ** c * P.ms * _ajustes.nodos), ms: Math.round(1000 * P.ms), tope: (72 - 50 * c) * P.riesgo, ruido: 30 * (1 - c) + 2, gusto: 1 - .45 * t, ..._ajustes.forzar };
+  const P = PERFIL[id], t = Math.max(0, Math.min(1, (elo - 2200) / 600)), c = t ** 1.45;
+  return { nodos: Math.round(2600 * 7 ** c * P.ms * _ajustes.nodos), ms: Math.round(1000 * P.ms), tope: (72 - 50 * c) * P.riesgo, ruido: 30 * (1 - c) + 2, gusto: 1.8 - .6 * t, ..._ajustes.forzar };
 }
 // Una posición de partida libre puede traer derechos de enroque imposibles: se limpian antes de dársela al motor.
 function fenLimpia(fen) {
@@ -214,8 +214,8 @@ async function elegir({ id }, elo, fen0, js, mio) {
   const C = (await buscar(pos, `go nodes ${c.nodos} movetime ${c.ms}`, c.ms)).map(x => ({ ...x, m: deUci(p, x.u) })).filter(x => x.m); vigente();
   if (!C.length) throw fallo('El motor no devolvió jugadas.');
   const top = C[0], fin = x => { const r = rasgos(p, x.m, x.pv, previa); r.sacrificio = esSacrificio(p, r, x.m, x.v); return r; };
-  if (top.mate > 0) return { m: top.m, motivo: 'mateforzado' };
   const m2 = mateEn(p, 2); if (m2) return { m: m2, motivo: 'mateforzado' };
+  if (top.mate > 0) return { m: top.m, motivo: 'mateforzado' };
   // Pérdida permitida: crece un poco si la partida ya está cargada para un lado. Con ventaja ganadora no se juega
   // con el estilo: va la mejor, así remata como un maestro.
   const holgura = Math.min(1.6, 1 + Math.abs(top.v) / 500), tope = c.tope * holgura, V = C.filter(x => x === top || (top.v < 500 && x.mate >= 0 && top.v - x.v <= tope && (top.v < 150 || x.v >= top.v * .6)));

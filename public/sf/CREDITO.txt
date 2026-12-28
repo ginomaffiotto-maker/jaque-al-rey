@@ -20,4 +20,5 @@ Cambios hechos el 27/12/2026 para este juego:
 - Archivos renombrados a stockfish.js y stockfish.wasm.
 - stockfish.js: busca siempre "stockfish.wasm" en su misma carpeta, y lo acepta aunque el
   servidor no lo mande con el tipo application/wasm.
+- stockfish.js: si el .wasm no se puede cargar, avisa el error enseguida.
 - stockfish.wasm: sin ningún cambio.

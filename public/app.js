@@ -127,7 +127,7 @@ function dibujar() {
   for (const k in acc) if (!$('modal').querySelector(`[data-a="${k}"]`) && !$('rb').querySelector(`[data-a="${k}"]`)) delete acc[k];
   const foco = document.activeElement?.closest('#panel') ? [...$('panel').querySelectorAll('button,input,select')].indexOf(document.activeElement) : -1;
   const [c, p = ''] = PANT[pant](); $('cuerpo').innerHTML = c; $('pie').innerHTML = p; document.body.classList.toggle('jugando', !!J);
-  if (foco >= 0) $('panel').querySelectorAll('button,input,select')[foco]?.focus({ preventScroll: true });
+  const igual = dibujar.p === pant + (J?.modo || ''); dibujar.p = pant + (J?.modo || ''); if (foco >= 0 && igual) $('panel').querySelectorAll('button,input,select')[foco]?.focus({ preventScroll: true });
   const x = $('cuerpo').querySelector('.jugadas .aca'), z = $('cuerpo').querySelector('.corta'); if (z) { if (x) z.scrollTop = x.offsetTop - z.clientHeight + x.offsetHeight + 6; else z.scrollTop = z.scrollHeight; } if (!z && x && pant === 'juego' && !J?.rep) { const q = $('cuerpo'), r = x.getBoundingClientRect(), b = q.getBoundingClientRect(); if (!angosto() && r.bottom > b.bottom) q.scrollTop += r.bottom - b.bottom + 8; }
   relojes(); flechasSug(); if (J && (J.pausa || J.fin && !J.avise && J.modo !== 'epica') && document.body.classList.contains('plegado')) { J.avise = true; plegar(false); }
 }

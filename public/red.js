@@ -1,7 +1,7 @@
 // Partidas en línea: habla con la función `partida`. Sin interfaz y sin secretos.
 // Los pedidos van como texto simple y sin encabezados propios para que el navegador no haga una consulta previa.
 const LUGAR = 'jaque-linea', NADIE = () => {};
-let URL_FN = 'https://haispjiwvyqegarumisy.supabase.co/functions/v1/partida';
+let URL_FN = 'https://stmelxtojwfjgvimvhhq.supabase.co/functions/v1/partida';
 export const configurar = o => { if (o.url) URL_FN = o.url; }; // solo para pruebas
 
 export class ErrorRed extends Error { constructor(codigo, mensaje, estado) { super(mensaje); this.codigo = codigo; this.estado = estado; } }

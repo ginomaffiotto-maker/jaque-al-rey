@@ -172,10 +172,10 @@ function motivoDe(id, r) {
 // ---------- Elección ----------
 // Nivel: UCI_LimitStrength elige bestmove al azar entre sus propias líneas y no respeta la elección por estilo,
 // así que se regula acá: nodos, ruido y pérdida máxima dependen del ELO.
-export const _ajustes = { nodos: 1, azar: Math.random, forzar: null };
+export const _ajustes = { nodos: 1, pausa: 1, azar: Math.random, forzar: null };
 function nivel(id, elo) {
   const P = PERFIL[id], t = Math.max(0, Math.min(1, (elo - 2200) / 600)), c = t ** 1.7;
-  return { nodos: Math.round(3200 * 7 ** c * P.ms * _ajustes.nodos), ms: Math.round(1000 * P.ms), tope: (72 - 50 * c) * P.riesgo, ruido: 30 * (1 - c) + 2, gusto: 1 - .45 * t, ..._ajustes.forzar };
+  return { nodos: Math.round(2600 * 7 ** c * P.ms * _ajustes.nodos), ms: Math.round(1000 * P.ms), tope: (72 - 50 * c) * P.riesgo, ruido: 30 * (1 - c) + 2, gusto: 1 - .45 * t, ..._ajustes.forzar };
 }
 // Una posición de partida libre puede traer derechos de enroque imposibles: se limpian antes de dársela al motor.
 function fenLimpia(fen) {
@@ -189,9 +189,16 @@ export function jugarGM({ id, elo, fen, js = [] }) {
   const mio = ++turno, M = MAESTROS.find(x => x.id === id);
   if (!M) return Promise.reject(fallo('No existe el maestro ' + id));
   if (tarea) uci('stop');
-  const r = libre.then(() => { if (mio !== turno) throw fallo('Se pidió otra jugada.', true); return elegir(M, elo || M.elo, fen || A().INICIAL, js, mio); });
+  const t0 = performance.now(), antes = libre;
+  const r = antes.then(() => { if (mio !== turno) throw fallo('Se pidió otra jugada.', true); return elegir(M, elo || M.elo, fen || A().INICIAL, js, mio); });
   libre = r.catch(() => {});
-  return r;
+  // El motor resuelve en décimas de segundo; se espera un poco para que parezca alguien pensando (Anand, menos).
+  return r.then(async x => {
+    const ms = (x.motivo === 'libro' || x.motivo === 'unica' ? 600 : 1000 + _ajustes.azar() * 350) * (id === 'anand' ? .5 : 1) * _ajustes.pausa - (performance.now() - t0);
+    if (ms > 0) await new Promise(ok => setTimeout(ok, ms));
+    if (mio !== turno) throw fallo('Se pidió otra jugada.', true);
+    return x;
+  });
 }
 
 async function elegir({ id }, elo, fen0, js, mio) {

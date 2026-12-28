@@ -324,7 +324,7 @@ async function diploma(nom) {
   x.fillStyle = '#f2c14a'; x.fillRect(W / 2 - 330, 432, 660, 6); t('Conquistó los ocho reinos y les ganó a todos sus jefes.', 505, `600 38px ${pal}`);
   x.drawImage(await dibujo(avatar(p, 230), 230, 308), 130, 130, 230, 308); x.drawImage(await dibujo(escudo(p, 230), 230, 258), W - 370, 160, 230, 258);
   const T = await Promise.all(REINOS.map(r => tiraFichas(r.id).catch(() => null))); REINOS.forEach((r, i) => { const X = 190 + i * 196.3; x.fillStyle = r.c; x.beginPath(); x.arc(X, 680, 84, 0, 7); x.fill(); x.lineWidth = 7; x.strokeStyle = '#f2c14a'; x.stroke(); if (T[i]) x.drawImage(T[i], 840, 0, 168, 168, X - 76, 598, 152, 152); const [a, ...b] = r.n.split(' '); const R = b.length > 1 ? [a, b.join(' ')] : [a, b[0]]; t(R[0], 808, `600 25px ${pal}`, '#2a1a12', X); t(R[1], 838, `600 25px ${pal}`, '#2a1a12', X); });
-  const rey = await createImageBitmap(await (await fetch('img/rey.webp')).blob()); x.drawImage(rey, 0, 0, 420, 490, W / 2 - 111, 880, 222, 259); const raya = (X, a, b) => { x.fillStyle = '#6b5442'; x.fillRect(X - 200, 1062, 400, 3); t(a, 1045, `italic 500 40px ${ser}`, '#2a1a12', X); t(b, 1102, `600 26px ${pal}`, '#6b5442', X); };
+  const rey = await createImageBitmap(await (await fetch('img/rey-consejero.webp')).blob()); x.drawImage(rey, 0, 0, 420, 490, W / 2 - 111, 880, 222, 259); const raya = (X, a, b) => { x.fillStyle = '#6b5442'; x.fillRect(X - 200, 1062, 400, 3); t(a, 1045, `italic 500 40px ${ser}`, '#2a1a12', X); t(b, 1102, `600 26px ${pal}`, '#6b5442', X); };
   raya(420, elRey(), 'Consejero de la aventura'); raya(W - 420, new Date(D.av.f ||= Date.now()).toLocaleDateString('es-UY', { day: 'numeric', month: 'long', year: 'numeric' }), 'Fecha'); guardar(); return c;
 }
 async function ceremonia() {

@@ -172,10 +172,10 @@ function motivoDe(id, r) {
 // ---------- Elección ----------
 // Nivel: UCI_LimitStrength elige bestmove al azar entre sus propias líneas y no respeta la elección por estilo,
 // así que se regula acá: nodos, ruido y pérdida máxima dependen del ELO.
-export const _ajustes = { nodos: 1, ms: 1, azar: Math.random, forzar: null };
+export const _ajustes = { nodos: 1, azar: Math.random, forzar: null };
 function nivel(id, elo) {
-  const P = PERFIL[id], t = Math.max(0, Math.min(1, (elo - 2200) / 600));
-  return { nodos: Math.round(3200 * 9 ** t * P.ms * _ajustes.nodos), ms: Math.round(1000 * P.ms * _ajustes.ms), tope: (72 - 50 * t) * P.riesgo, ruido: 30 * (1 - t) ** 1.2 + 2, gusto: 1 - .45 * t, ..._ajustes.forzar };
+  const P = PERFIL[id], t = Math.max(0, Math.min(1, (elo - 2200) / 600)), c = t ** 1.7;
+  return { nodos: Math.round(3200 * 7 ** c * P.ms * _ajustes.nodos), ms: Math.round(1000 * P.ms), tope: (72 - 50 * c) * P.riesgo, ruido: 30 * (1 - c) + 2, gusto: 1 - .45 * t, ..._ajustes.forzar };
 }
 // Una posición de partida libre puede traer derechos de enroque imposibles: se limpian antes de dársela al motor.
 function fenLimpia(fen) {

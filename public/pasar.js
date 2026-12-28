@@ -1,5 +1,5 @@
 // Pasa el progreso de un aparato a otro con un código de texto. No usa ningún servidor.
-export const ENLACE = ''; // dirección de la web, cuando esté publicada
+export const ENLACE = 'https://jaque-al-rey.vercel.app';
 export const WEB = /(^|\.)vercel\.app$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) && !new URLSearchParams(location.search).has('artefacto');
 const PRE = 'JAR1.', mia = k => k === 'sala-ajedrez-jugadores' || /^sala-ajedrez(-[\w-]+)?$/.test(k);
 const flujo = async (b, F) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(F)).arrayBuffer());

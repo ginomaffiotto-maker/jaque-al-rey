@@ -1,0 +1,23 @@
+MOTOR DE LOS GRANDES MAESTROS: STOCKFISH
+
+Qué es: Stockfish 19, versión "lite" de un solo hilo, compilada a WebAssembly.
+Paquete npm: stockfish, versión 19.0.2 (archivos stockfish-19-lite-single.js y .wasm).
+
+Autores:
+- Stockfish: T. Romstad, M. Costalba, J. Kiiski, G. Linscott y muchos otros colaboradores.
+- Stockfish.js (la versión para navegador): Nathan Rugg y Chess.com, LLC.
+- Red neuronal (nn-61e7af4bb97d): Chris Bao (sscg13).
+
+Licencia: GNU General Public License versión 3 (GPL-3.0). Texto completo en LICENCIA.txt.
+Este programa viene SIN NINGUNA GARANTÍA. Se puede usar, copiar, modificar y compartir
+respetando esa licencia.
+
+Código fuente:
+- https://github.com/nmrugg/stockfish.js (esta compilación: versión 19.0.2)
+- https://github.com/official-stockfish/Stockfish
+
+Cambios hechos el 27/12/2026 para este juego:
+- Archivos renombrados a stockfish.js y stockfish.wasm.
+- stockfish.js: busca siempre "stockfish.wasm" en su misma carpeta, y lo acepta aunque el
+  servidor no lo mande con el tipo application/wasm.
+- stockfish.wasm: sin ningún cambio.

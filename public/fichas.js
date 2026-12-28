@@ -127,19 +127,20 @@ const RUIDO = `
 varying vec3 vPv, vAc; uniform float uTipo, uFuerza, uPint; uniform vec3 uVeta, uPano, uMetal;
 float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 float rui(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}
-float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*rui(p);p=p*2.03+7.1;a*=.5;}return s;}`;
+float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<OCT;i++){s+=a*rui(p);p=p*2.03+7.1;a*=.5;}return s*AMP;}`;
+export const CAL = { liviana: false }; // en celulares: menos detalle por punto
 export function veteado(mat, tipo, fuerza, veta, conOff, pint) {
   mat.onBeforeCompile = s => {
     s.uniforms.uTipo = { value: tipo }; s.uniforms.uFuerza = { value: fuerza }; s.uniforms.uVeta = { value: new THREE.Color(veta) }; s.uniforms.uPint = { value: pint ? 1 : 0 }; s.uniforms.uPano = { value: new THREE.Color(pint?.[0] || '#fff') }; s.uniforms.uMetal = { value: new THREE.Color(pint?.[1] || '#fff') };
     s.vertexShader = 'varying vec3 vPv, vAc;\nattribute vec3 aAc;\n' + (conOff ? 'attribute vec3 aOff;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvPv=position${conOff ? '+aOff' : ''}; vAc=aAc;`);
-    s.fragmentShader = RUIDO + "\n" + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    s.fragmentShader = (CAL.liviana ? '#define OCT 2\n#define AMP 1.25\n' : '#define OCT 4\n#define AMP 1.\n') + RUIDO + "\n" + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       if(uTipo>.5&&uTipo<1.5){ float g=fbm(vec3(vPv.x*.9,vPv.y*7.,vPv.z*7.)+fbm(vPv*1.3)*1.6); float fi=rui(vec3(vPv.x*5.,vPv.y*90.,vPv.z*90.)); float an=.5+.5*sin((g*9.+vPv.z*2.)*2.2);
         diffuseColor.rgb=mix(diffuseColor.rgb,uVeta,clamp((an*.55+fi*.3+(g-.45))*uFuerza,0.,1.)); }
       else if(uTipo>1.5){ vec3 q=vPv*1.9; float w=fbm(q+fbm(q*1.7)*1.8); float v=pow(1.-abs(w*2.-1.),14.); float v2=pow(1.-abs(fbm(q*2.3+4.)*2.-1.),18.); diffuseColor.rgb=mix(diffuseColor.rgb,uVeta,clamp((v*.9+v2*.35+(w-.5)*.35)*uFuerza,0.,1.)); }
       if(uPint>.5){ diffuseColor.rgb=mix(diffuseColor.rgb,uPano,vAc.x); diffuseColor.rgb=mix(diffuseColor.rgb,uMetal,vAc.y); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.68,.36,.2),vAc.z); }
       else diffuseColor.rgb*=1.-vAc.x*.22+vAc.y*.12;`);
   };
-  mat.customProgramCacheKey = () => 'veta' + !!conOff; return mat;
+  mat.userData.barniz = mat.clearcoat || 0; if (CAL.liviana && mat.clearcoat) mat.clearcoat = 0; mat.customProgramCacheKey = () => 'veta' + !!conOff + CAL.liviana; return mat;
 }
 
 export const COLORES = {

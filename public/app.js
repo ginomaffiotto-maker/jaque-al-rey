@@ -50,9 +50,13 @@ function contar(riv, r) { // r: 1 gana, 0.5 empata, 0 pierde
 const arrancarElo = v => { D.elo = { v, n: 0, max: v, g: 0, e: 0, p: 0, h: [] }; guardar(); };
 
 // ---------- Motor en segundo plano ----------
-let obrero = null, nid = 0; const pend = new Map();
-try { obrero = new Worker('engine.js'); obrero.onmessage = e => { pend.get(e.data.id)?.ok(e.data.r); pend.delete(e.data.id); }; obrero.onerror = () => { obrero = null; for (const p of pend.values()) p.ok(A.atender(p.q)); pend.clear(); }; } catch { obrero = null; }
-const motor = (cmd, fen, js, x) => new Promise(ok => { const q = { id: ++nid, cmd, fen, js, x }; if (obrero) { pend.set(q.id, { ok, q }); obrero.postMessage(q); } else setTimeout(() => ok(A.atender(q)), 30); });
+let nid = 0; // dos hilos: uno para el rival y otro para el entrenador, así el rival no espera a que termine el análisis
+function hilo() {
+  const pend = new Map(); let w = null; const caer = () => { w = null; for (const p of pend.values()) p.ok(A.atender(p.q)); pend.clear(); };
+  try { w = new Worker('engine.js'); w.onmessage = e => { pend.get(e.data.id)?.ok(e.data.r); pend.delete(e.data.id); }; w.onerror = caer; } catch { w = null; }
+  return q => new Promise(ok => { if (w) { pend.set(q.id, { ok, q }); w.postMessage(q); } else setTimeout(() => ok(A.atender(q)), 30); });
+}
+const hRival = hilo(), hAyuda = hilo(), motor = (cmd, fen, js, x) => (cmd === 'bot' || cmd === 'pista' ? hRival : hAyuda)({ id: ++nid, cmd, fen, js, x });
 
 // ---------- Sonidos ----------
 let ac; const audio = () => { if (!D.op.sonido) return null; try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume().catch(() => {}); return ac; } catch { return null; } };
@@ -63,11 +67,12 @@ const melodia = L => { const c = audio(); if (c) L.forEach((f, i) => nota(f, .32
 const bienS = () => melodia([523, 659, 784]), malS = () => melodia([233, 196]), ganaS = () => melodia([523, 659, 784, 1047, 784, 1047]);
 
 // ---------- Escena ----------
-const E = crearEscena($('mesa')); let F = {};
+let calG = 'auto'; try { calG = localStorage.getItem('jaque-calidad') || 'auto'; } catch {} // es de cada aparato, no del jugador
+const E = crearEscena($('mesa'), calG); let F = {};
 try { await Promise.race([document.fonts.load('italic 600 40px Newsreader', 'abc'), espera(1800)]); } catch {}
 E.ponTablero(D.op.tablero); const vestir = (a, b) => { E.ponFichas(a || D.op.fichas, D.op.color, a ? b : D.op.fichas2 || undefined, D.op.pintadas); F = E.retratos(); };
 E.ponFichas(D.op.fichas, D.op.color, D.op.fichas2 || undefined, D.op.pintadas); E.coordenadas(D.op.coord);
-E.accion(D.op.accion);
+E.accion(D.op.accion); E.fijar(!!D.op.fijo);
 E.alAccion = t => { ({ canon: () => { ruido(.55, 120, .9); nota(55, .5, .5, 'sine'); }, escupe: () => ruido(.12, 1800, .3), magia: () => melodia([784, 1175]), piedra: () => ruido(.18, 500, .35), plaf: () => ruido(.2, 900, .5), giro: () => { ruido(.3, 2400, .25); toc(110, .7); }, golpe: () => { toc(105, .9); ruido(.16, 420, .5); } })[t]?.(); };
 E.alApoyar = () => toc(190 + azar(40), .45);
 const angosto = () => innerWidth <= 820;
@@ -272,6 +277,7 @@ const PANT = {
     <h3>Material de las fichas</h3>${chips(Object.entries(COLORES).map(([k, c]) => [k, `<span class="mu" style="background:linear-gradient(90deg,${c.b} 50%,${c.q} 50%)"></span>${c.n}`]), o.color, k => s('color', k))}
     <h3>Tablero</h3>${chips(Object.entries(TABLEROS).map(([k, t]) => [k, `<span class="mu" style="background:linear-gradient(90deg,${t.c} 50%,${t.o} 50%)"></span><span>${t.n}${en({ nogal: 'Mahogany', torneo: 'Tournament', marmol: 'Marble', mar: 'Sea', chicle: 'Bubblegum' }[k])}</span>`]), o.tablero, k => s('tablero', k))}
     <h3>Combinaciones listas</h3>${chips([['a', 'Club de ajedrez'], ['b', 'Diagrama 2D'], ['c', 'Palacio'], ['d', 'Fiordo vikingo']], '', k => { Object.assign(o, { fichas2: '', pintadas: true }, { a: { tablero: 'nogal', fichas: 'staunton', color: 'madera', vista: 'jugador' }, b: { tablero: 'torneo', fichas: 'planas', color: 'madera', vista: 'arriba' }, c: { tablero: 'marmol', fichas: 'staunton', color: 'metal', vista: 'cine' }, d: { tablero: 'mar', fichas: 'vikingos', color: 'madera', vista: 'jugador' } }[k]); E.ponTablero(o.tablero); s('fichas', o.fichas); E.vista(o.vista); })}
+    <h3>Calidad de imagen</h3><p class="sub" style="margin-bottom:6px">Si el juego va lento en este aparato, elegí Liviana.</p>${chips([['auto', 'Automática'], ['alta', 'Alta'], ['liviana', 'Liviana']], calG, k => { calG = k; try { localStorage.setItem('jaque-calidad', k); } catch {} E.calidad(k); dibujar(); })}
     <h3>Ayudas y sonido</h3>${ayudas()}`];
   },
   reloj() { return panelReloj(); }, comoReloj() { return panelComoReloj(); },
@@ -425,9 +431,13 @@ function preguntar(t, d, si, f) { const M = $('modal'); M.innerHTML = `<div styl
 document.addEventListener('input', e => { if (e.target.id === 'elor') $('elov').textContent = e.target.value; });
 const abre = {}, nomFichas = i => FICHAS[i] || EJERCITOS[i]?.n || '';
 const resAyudas = () => { const L = [['coach', 'entrenador'], ['sugiere', 'sugerencias'], ['peligro', 'aviso de peligro'], ['comp', 'rey consejero']].filter(([k]) => D.op[k]).map(x => x[1]); if (!D.op.pe && L.length < 3) L.push('pistas'); const t = L.length > 1 ? L.slice(0, -1).join(', ') + ' y ' + L.at(-1) : L[0]; return t[0].toUpperCase() + t.slice(1); };
+function ayudasPartida() { // las mismas opciones, plegadas dentro de la partida
+  if (J.guardada || J.rep || J.viva || !['bot', 'dos'].includes(J.modo)) return ''; const a = !!abre.ayp;
+  return `<button class="pleg" id="aypj" aria-expanded="${a}" style="margin-top:8px" ${on(() => { abre.ayp = !a; dibujar(); if (!a) $('aypj')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); })}><span><b>Opciones de ayuda</b></span><small>${J.pe ? 'Partida por ELO: sin pistas' : resAyudas()}</small><i></i></button>${a ? ayudas() : ''}`;
+}
 function ayudas() {
-  const f = (k, t) => `<label class="op">${t}<input type="checkbox" id="o${k}" ${D.op[k] ? 'checked' : ''} ${cambia(b => { D.op[k] = b.checked; guardar(); if (k === 'coord') { E.coordenadas(b.checked); E.camara(); } pintar(); if (k === 'sugiere' && J) { if (!b.checked) E.flechas([]); else seguirAyuda(); } if (k === 'accion') E.accion(b.checked); if (k === 'comp') verComp(); if ((k === 'voz' || k === 'vozp') && !b.checked) callar(); if (k === 'dia') verDicho(); if (k === 'ingles' || k === 'comp' || (k === 'coach' && J)) dibujar(); })}></label>`;
-  return f('coach', 'Entrenador: avisa si cometés un error') + f('sugiere', 'Sugerir jugadas con flechas') + f('posibles', 'Mostrar adónde puedo mover') + f('peligro', 'Marcar mis piezas en peligro') + f('coord', 'Letras y números en el borde') + f('ingles', 'Mostrar en inglés debajo del español') + f('accion', 'Capturas con acción') + f('comp', 'El rey consejero, que explica') + (D.op.comp ? f('voz', 'El rey lee en voz alta') + `<p class="chico" style="margin:12px 0 8px">Nombre del rey</p>${eligeRey()}` : '') + f('dia', 'Los rivales conversan') + f('vozp', 'Los rivales hablan en voz alta') + f('sonido', 'Sonido') + '<p class="chico" style="margin-top:10px">Voces: Piper, modelos Sharvard (Universidad de Edimburgo, CC BY 3.0) y davefx (CC0), con el tono cambiado.</p>';
+  const pe = J?.pe && pant === 'juego', f = (k, t) => pe && ['coach', 'sugiere', 'peligro'].includes(k) ? '' : `<label class="op">${t}<input type="checkbox" id="o${k}" ${D.op[k] ? 'checked' : ''} ${cambia(b => { D.op[k] = b.checked; guardar(); if (k === 'coord') { E.coordenadas(b.checked); E.camara(); } pintar(); if (k === 'coach' && J && b.checked) seguirAyuda(); if (k === 'sugiere' && J) { if (!b.checked) E.flechas([]); else seguirAyuda(); } if (k === 'accion') E.accion(b.checked); if (k === 'comp') verComp(); if ((k === 'voz' || k === 'vozp') && !b.checked) callar(); if (k === 'dia') verDicho(); if (k === 'ingles' || k === 'comp' || (k === 'coach' && J)) dibujar(); })}></label>`;
+  return f('coach', 'Entrenador: avisa si cometés un error') + f('sugiere', 'Sugerir jugadas con flechas') + f('posibles', 'Mostrar adónde puedo mover') + f('peligro', 'Marcar mis piezas en peligro') + `<label class="op">Fijar el tablero, para que no gire al tocarlo<input type="checkbox" id="ofijo" ${D.op.fijo ? 'checked' : ''} ${cambia(b => fijar(b.checked))}></label>` + f('coord', 'Letras y números en el borde') + f('ingles', 'Mostrar en inglés debajo del español') + f('accion', 'Capturas con acción') + f('comp', 'El rey consejero, que explica') + (D.op.comp ? f('voz', 'El rey lee en voz alta') + `<p class="chico" style="margin:12px 0 8px">Nombre del rey</p>${eligeRey()}` : '') + f('dia', 'Los rivales conversan') + f('vozp', 'Los rivales hablan en voz alta') + f('sonido', 'Sonido') + '<p class="chico" style="margin-top:10px">Voces: Piper, modelos Sharvard (Universidad de Edimburgo, CC BY 3.0) y davefx (CC0), con el tono cambiado.</p>';
 }
 
 // ---------- Partida ----------
@@ -496,7 +506,7 @@ async function seguir() {
   clearTimeout(demT); if (J.pos.turno === J.yo) { if (D.op.coach || D.op.sugiere || conDia()) pedirAnalisis(); const n = J.js.length; if (n > 1 && conDia()) demT = setTimeout(() => { if (id === turnoId && J?.js.length === n && !J.fin && !J.pausa && J.ver === null && !document.hidden && (J.ch?.dem || 0) < 3) { J.ch.dem++; dice('demora', {}, 0); } }, 55e3); return; }
   ocupado = true; dibujar(); const t0 = performance.now(); let m = await jugadaRival();
   if (id !== turnoId) return; m = ajusteVariante(m);
-  await espera(Math.max(0, (J.js.length && A.comida(J.js.at(-1)) && D.op.accion ? 1500 : 650) - (performance.now() - t0))); if (id !== turnoId || J?.fin) return; ocupado = false; aplicar(m);
+  await espera(Math.max(0, (J.js.length && A.comida(J.js.at(-1)) && D.op.accion ? 1350 : 450) - (performance.now() - t0))); if (id !== turnoId || J?.fin) return; ocupado = false; aplicar(m);
 }
 function pedirAnalisis() { // puntaje de todas las jugadas: lo usan el entrenador y las sugerencias
   if (J.pe || J.fin || J.an?.n === J.js.length && J.an.id === turnoId) return; const id = turnoId, n = J.js.length, j = J; J.an = { n, id, p: motor('analizar', J.fen, [...J.js], 3) };
@@ -506,7 +516,7 @@ const seguirAyuda = () => { if (['bot', 'dos'].includes(J.modo) && (J.modo === '
 const haySug = () => J && !J.viva && D.op.sugiere && !J.pe && !J.fin && !J.pausa && J.ver === null && !ocupado && J.sug?.n === J.js.length && (J.modo === 'dos' || J.pos.turno === J.yo);
 const flechasSug = () => { if (haySug()) E.flechas(J.sug.L.map((x, i) => [A.de(x.m), A.a(x.m), i ? '#f2b63c' : '#3f9a58', i ? .7 : .95])); };
 function cajaSug() {
-  if (J.pe || J.fin || J.viva || !['bot', 'dos'].includes(J.modo)) return ''; const sw = `<label class="op">Sugerir jugadas<input type="checkbox" id="osugp" ${D.op.sugiere ? 'checked' : ''} ${cambia(b => { D.op.sugiere = b.checked; guardar(); if (!b.checked) E.flechas([]); else if (J.modo === 'dos' || J.pos.turno === J.yo) pedirAnalisis(); dibujar(); })}></label>`;
+  if (J.pe || J.fin || J.viva || !['bot', 'dos'].includes(J.modo)) return ''; if (abre.ayp && !D.op.sugiere) return ''; const sw = abre.ayp ? '' : `<label class="op">Sugerir jugadas<input type="checkbox" id="osugp" ${D.op.sugiere ? 'checked' : ''} ${cambia(b => { D.op.sugiere = b.checked; guardar(); if (!b.checked) E.flechas([]); else if (J.modo === 'dos' || J.pos.turno === J.yo) pedirAnalisis(); dibujar(); })}></label>`;
   if (!D.op.sugiere) return sw; if (!haySug()) return sw + (J.modo === 'dos' || J.pos.turno === J.yo ? '<p class="chico">Buscando buenas jugadas…</p>' : '');
   return sw + J.sug.L.map((x, i) => { const [a, b] = frase(J.pos, x.m); return `<button class="ap" ${on(() => { if (haySug()) mover(x.m); })}><b style="color:${i ? '#8a5a00' : 'var(--verde)'}">${J.pos.escribir(x.m)}${enSan(J.pos.escribir(x.m))}</b><span>${a}${en(b)}</span></button>`; }).join('') + '<p class="chico">La flecha verde es la mejor. Tocá una para jugarla.</p>';
 }
@@ -565,7 +575,7 @@ function mover(m) {
 }
 async function conEntrenador(m) {
   const id = turnoId, an = J.an; ocupado = true; sel = -1; const p = A.armar(J.fen, J.js); p.hacer(m); E.poner(p.t); pintar();
-  J.rl?.parar(); const R = await Promise.race([an.p, espera(2500)]); if (id !== turnoId) return; J.rl?.andar(); ocupado = false; J.msg = '';
+  J.rl?.parar(); const R = await Promise.race([an.p, espera(1600)]); if (id !== turnoId) return; J.rl?.andar(); ocupado = false; J.msg = '';
   const mio = R?.find(x => x.m === m), top = R?.[0];
   if (mio && top && top.v - mio.v >= 190 && mio.v < 500 && top.v > -700) {
     J.pausa = { m, t: explicar(m, mio, top) }; malS(); J.rl?.parar(); if (mio.r) E.flechas([[A.de(mio.r), A.a(mio.r)]]); di(J.pausa.t); habla(J.pausa.t); dibujar(); return;
@@ -598,9 +608,9 @@ function comidas(lado) { // qué comió "lado" y ventaja
   const p = J.pos, v = J.ver, js = v === null ? J.js : J.js.slice(0, v), q = v === null ? p : A.armar(J.fen, js), L = []; let d = 0; const t = A.armar(J.fen); for (const m of js) { if (A.comida(m) && t.turno === lado) L.push(A.comida(m)); t.hacer(m); }
   for (const s of lista(q)) d += ((q.t[s] & 8) === lado ? 1 : -1) * [0, 1, 3, 3, 5, 9, 0][q.t[s] & 7]; return L.sort((a, b) => (b & 7) - (a & 7)).map(x => img(x)).join('') + (d > 0 ? `<span>+${d}</span>` : '');
 }
-function jugador(l) {
+function jugador(l, arriba) {
   const n = J.modo === 'dos' ? estrella(J.guardada ? (l ? 'Negras' : 'Blancas') : (l ? U.negras : '') || (l ? 'Negras' : U.L.find(x => x.id === U.act)?.n || 'Blancas')) : l === J.yo ? estrella(yoSoy()) : rival(J).n, riv = J.modo === 'bot' && l !== J.yo;
-  return `<div class="jug">${riv ? cara(rival(J), 44, l) : img(6 | l)}<div><b>${n}</b>${J.modo === 'bot' ? `<span class="chico"> ${l !== J.yo ? J.elo : J.pe ? D.elo.v : ''}</span>` : en(l ? 'Black' : 'White')}${!J.fin && J.pos.turno === l ? `<span class="chico"> · ${J.modo === 'bot' && l !== J.yo ? 'pensando…' : 'juega'}</span>` : ''}${J.variante === 'jaques' ? `<span class="chico"> · jaques: ${jaquesDados(l)}</span>` : ''}<div class="caps">${comidas(l)}</div></div>${J.rl ? `<div class="rj" data-rl="${l >> 3}"></div>` : ''}</div>${riv ? bocadillo() : ''}`;
+  return `<div class="jug">${riv ? cara(rival(J), 44, l) : img(6 | l)}<div><b>${n}</b>${J.modo === 'bot' ? `<span class="chico"> ${l !== J.yo ? J.elo : J.pe ? D.elo.v : ''}</span>` : en(l ? 'Black' : 'White')}${!J.fin && J.pos.turno === l ? `<span class="chico"> · ${J.modo === 'bot' && l !== J.yo ? 'pensando…' : 'juega'}</span>` : ''}${J.variante === 'jaques' ? `<span class="chico"> · jaques: ${jaquesDados(l)}</span>` : ''}<div class="caps">${comidas(l)}</div></div>${J.rl ? `<div class="rj" data-rl="${l >> 3}"></div>` : ''}${arriba && !J.guardada && !J.viva && !J.rep ? `<button class="bay" aria-label="Opciones de ayuda" ${on(() => { abre.ayp = true; dibujar(); $('aypj')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); })}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M8.500 14.500A6 6 0 1 1 15.500 14.500C14.700 15.200 14.500 16 14.500 16h-5s-.200-.800-1-1.500Z"/></svg>${J.rl ? '' : 'Ayudas'}</button>` : ''}</div>${riv ? bocadillo() : ''}`;
 }
 function anotacion() {
   const p = A.armar(J.fen), T = []; J.san ||= []; if (J.san.length !== J.js.length || J.sanF !== J.js.at(-1)) { J.san = J.js.map(m => { const s = p.escribir(m); p.hacer(m); return s; }); J.sanF = J.js.at(-1); }
@@ -618,7 +628,7 @@ function panelJuego() {
   else if (J.pausa) c = `<div class="caja ojo"><b class="g">Un momento</b>${estrella(J.pausa.t)}<div class="fila"><button class="b f" ${on(atras)}>Volver atrás</button><button class="b" ${on(() => { const m = J.pausa.m; J.pausa = null; J.rl?.andar(); aplicar(m); })}>Dejarla igual</button></div></div>`;
   else if (J.msg) c = `<div class="caja">${estrella(J.msg)}</div>`;
   const v = J.ver ?? J.js.length; if (v && !J.pausa && !J.rep) { const [a, b] = frase(A.armar(J.fen, J.js.slice(0, v - 1)), J.js[v - 1]); c += `<div class="ultj"><b>${a}</b>${en(b)}</div>`; }
-  return [`${J.guardada ? volver(() => ir('partidas'), 'Mis partidas') : ''}${J.rep ? `<h2 style="margin-bottom:8px">Análisis${en('Game analysis')}</h2>` : ''}${J.rep ? '' : jugador(ab ^ 8)}${c}${anotacion()}${J.rep ? '' : jugador(ab)}${cajaSug()}`,
+  return [`${J.guardada ? volver(() => ir('partidas'), 'Mis partidas') : ''}${J.rep ? `<h2 style="margin-bottom:8px">Análisis${en('Game analysis')}</h2>` : ''}${J.rep ? '' : jugador(ab ^ 8, ['bot', 'dos'].includes(J.modo))}${c}${anotacion()}${J.rep ? '' : jugador(ab)}${cajaSug()}${ayudasPartida()}`,
     `<button class="b" ${on(() => verEn(v - 1))} ${v ? '' : 'disabled'} aria-label="Jugada anterior">◀</button><button class="b" ${on(() => verEn(v + 1))} ${v < J.js.length ? '' : 'disabled'} aria-label="Jugada siguiente">▶</button>${J.pe || J.fin || J.viva || J.pausa ? '' : `<button class="b" ${on(analizarAhora)} ${J.js.length > 1 ? '' : 'disabled'}>Analizar</button>`}${J.pe || J.guardada || J.viva ? '' : `<button class="b" ${on(deshacer)} ${J.js.length ? '' : 'disabled'}>Deshacer</button>`}${J.viva || J.fin || J.pe ? '' : `<button class="b" ${on(pista)}>Pista</button>`}<button class="b" ${on(() => { if (J.fin || !J.js.length) ir(av !== null ? 'reino' : 'menu'); else salir(); })}>Salir</button>`];
 }
 function salir() { const M = $('modal'); M.innerHTML = `<div style="max-width:330px"><h3 style="margin:0 0 8px">¿Dejamos acá?</h3><p class="sub" style="margin-bottom:14px">La partida queda guardada para seguirla después.${J.pe ? ' Es por ELO: abandonar cuenta como perdida.' : ''}</p><div class="fila" style="justify-content:center"><button class="b f" ${on(() => { M.hidden = true; ir('menu'); })}>Guardar y salir</button><button class="b" style="padding:8px 14px" ${on(() => { M.hidden = true; J.fin = { tipo: 'rendir', gana: J.modo === 'bot' ? J.yo ^ 8 : J.pos.turno ^ 8 }; J.pausa = null; E.poner(J.pos.t); limpiarAyuda(); terminar(); })}>Abandonar</button><button class="b" style="padding:8px 14px" ${on(() => { M.hidden = true; })}>Seguir jugando</button></div></div>`; M.hidden = false; M.querySelector('button').focus(); }
@@ -974,6 +984,9 @@ addEventListener('keydown', e => {
 });
 $('mesa').addEventListener('blur', () => { cursor = -1; pintar(); }); $('mesa').addEventListener('pointerdown', () => { cursor = -1; });
 $('hver').onclick = () => { if (document.body.classList.contains('plegado')) { plegar(false); if (pant === 'ver') return; } if (pant === 'ver') { pant = antes; } else { antes = pant; pant = 'ver'; $('cuerpo').scrollTop = 0; } dibujar(); };
+function fijar(v) { D.op.fijo = v; guardar(); E.fijar(v); verFijo(); if (['juego', 'ver', 'elegir'].includes(pant)) dibujar(); di(v ? 'Tablero fijo' : 'Tablero libre'); }
+function verFijo() { const b = $('hfijo'), v = !!D.op.fijo; b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', v ? 'Soltar el tablero' : 'Fijar el tablero'); b.title = b.getAttribute('aria-label'); b.innerHTML = `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="${v ? 'M8 11V8a4 4 0 0 1 8 0v3' : 'M8 11V7a4 4 0 0 1 7.700-1.500'}"/></svg><span>${v ? 'Fijo' : 'Fijar'}</span>`; }
+$('hfijo').onclick = () => fijar(!D.op.fijo); verFijo();
 $('hgirar').onclick = () => E.lado(1 - E.frente, 800);
 addEventListener('resize', medir); addEventListener('pagehide', () => { if (saliendo) return; if (J) guardarPartida(); if (R) guardarReloj(); });
 

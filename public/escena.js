@@ -4,18 +4,23 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { EJERCITOS, tallar } from './ejercitos.js';
-import { geometrias, materiales, tapas, veteado, TABLEROS, mover, junta } from './fichas.js';
+import { geometrias, materiales, tapas, veteado, TABLEROS, CAL, mover, junta } from './fichas.js';
+import { aligerar } from './aligerar.js';
 
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const X = s => (s & 7) - 3.5, Z = s => 3.5 - (s >> 4);
-export function crearEscena(canvas) {
+// Calidad: 0 alta, 1 media (fichas con menos triángulos), 2 liviana. En "auto" arranca según el aparato y baja sola si los cuadros tardan.
+const NIV = [{ px: 2, mapa: 2048 }, { px: 1.5, mapa: 1024 }, { px: 1.1, mapa: 1024 }], TOQUE = matchMedia('(pointer: coarse)').matches;
+export function crearEscena(canvas, calIni = 'auto') {
+  const inicial = c => c === 'alta' ? 0 : c === 'liviana' ? 2 : TOQUE || (navigator.hardwareConcurrency || 8) < 4 ? 1 : 0;
+  let cal = calIni, niv = inicial(cal); CAL.liviana = niv > 0;
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12;
-  r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
+  r.shadowMap.enabled = true; r.shadowMap.type = niv ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
   const esc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, .5, 90);
   const pm = new THREE.PMREMGenerator(r); esc.environment = pm.fromScene(new RoomEnvironment(), .04).texture; esc.environmentIntensity = .34;
   const lamp = new THREE.SpotLight('#ffdcae', 520, 40, .62, .95, 2); lamp.position.set(-5.5, 11, 3.5); lamp.target.position.set(.4, 0, 0); lamp.castShadow = true;
-  lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.camera.near = 5; lamp.shadow.camera.far = 22; lamp.shadow.bias = -.0004; lamp.shadow.normalBias = .02; lamp.shadow.radius = 5;
+  lamp.shadow.mapSize.setScalar(NIV[niv].mapa); lamp.shadow.camera.near = 5; lamp.shadow.camera.far = 22; lamp.shadow.bias = -.0004; lamp.shadow.normalBias = .02; lamp.shadow.radius = 5;
   const rel = new THREE.DirectionalLight('#9fb8e0', .55); rel.position.set(6, 6, -7);
   esc.add(lamp, lamp.target, rel);
 
@@ -53,7 +58,7 @@ export function crearEscena(canvas) {
   function coordenadas(si) { conCoord = si; G.coord.children.forEach(m => m.visible = si && m.userData.lado === frente); sucio = true; }
 
   // ---- fichas ----
-  let geo = [], mat, tap, jue = ['', ''], color = ''; const pla = n => jue[n] === 'planas';
+  let pint0 = true, geo = [], mat, tap, jue = ['', ''], color = ''; const pla = n => jue[n] === 'planas';
   const en = new Map(); // casilla -> malla
   const manchaM = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 10, 32, 32, 32); g.addColorStop(0, 'rgba(20,6,2,.62)'); g.addColorStop(1, 'rgba(20,6,2,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }); })();
   const manchaG = new THREE.PlaneGeometry(1.05, 1.05).rotateX(-Math.PI / 2), tapaG = new THREE.CircleGeometry(.355, 40).rotateX(-Math.PI / 2);
@@ -65,7 +70,7 @@ export function crearEscena(canvas) {
   }
   function gira(m) { const { p } = m.userData, n = p >> 3, k = p & 7; m.rotation.y = pla(n) ? (frente ? Math.PI : 0) : EJERCITOS[jue[n]] && k !== 2 ? (n ? .3 : 1.95) : k === 2 ? (n ? -Math.PI / 2 + .6 : Math.PI / 2 - .6) : k === 3 ? (n ? .5 : -.5) : 0; }
   function ponFichas(j, c, j2 = j, pintadas = true) {
-    jue = [j, j2 || j]; color = c; geo = jue.map(q => EJERCITOS[q] ? tallar(q) : geometrias(q));
+    jue = [j, j2 || j]; color = c; pint0 = pintadas; geo = jue.map(q => EJERCITOS[q] ? tallar(q) : geometrias(q)); if (niv) geo = geo.map(L => Object.fromEntries(Object.entries(L).map(([k, g]) => [k, aligerar(g, niv > 1 ? 1500 : 2600)])));
     const L = jue.map((q, n) => EJERCITOS[q]?.col[jue[0] === jue[1] ? n : 0]); if (jue[0] !== jue[1] && L[0] && L[1]) { const C = EJERCITOS[jue[1]].col, lej = x => { const a = new THREE.Color(L[0]), b = new THREE.Color(x); return Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b); }; L[1] = lej(C[1]) > .3 ? C[1] : C[0]; }
     mat = materiales(c, pintadas && (L[0] || L[1]) ? L.map(x => x || '#fff') : null); tap = jue.includes('planas') ? tapas(c) : null;
     for (const [s, m] of [...en]) { G.pz.remove(m); const q = nueva(m.userData.p); q.position.set(X(s), 0, Z(s)); G.pz.add(q); en.set(s, q); }
@@ -173,10 +178,21 @@ export function crearEscena(canvas) {
   }
   ctl.addEventListener('start', () => { propia = true; if (viaje) { anims.delete(viaje); viaje = null; } });
   ctl.addEventListener('change', () => { sucio = true; pedir(); });
-  function medir(rect) { const W = canvas.clientWidth, H = canvas.clientHeight; if (!W || !H) return; r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.setSize(W, H, false); libre = rect; if (propia) encuadre(); else camara(1); sucio = true; pedir(); }
+  function medir(rect) { const W = canvas.clientWidth, H = canvas.clientHeight; if (!W || !H) return; r.setPixelRatio(Math.min(devicePixelRatio || 1, NIV[niv].px)); r.setSize(W, H, false); libre = rect; if (propia) encuadre(); else camara(1); sucio = true; pedir(); }
   function luz() { const ar = vista === 'arriba', g = frente ? -1 : 1, [x, y, z] = ar ? [-13, 10, 9] : [-5.5, 11, 3.5]; lamp.position.set(x * g, y, z * g); rel.position.set(6 * g, 6, -7 * g); lamp.intensity = ar ? 1050 : 520; lamp.angle = ar ? .48 : .62; lamp.shadow.camera.far = ar ? 32 : 22; lamp.shadow.camera.updateProjectionMatrix(); sombra(); }
   function lado(n, ms) { if (frente !== n) { frente = n; luz(); coordenadas(conCoord); if (jue.includes('planas')) en.forEach(gira); } camara(ms); }
 
+  // ---- calidad ----
+  function ponNivel(n) {
+    if (n === niv) return; niv = n; CAL.liviana = n > 0; r.shadowMap.type = n ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; lamp.shadow.mapSize.setScalar(NIV[n].mapa); lamp.shadow.map?.dispose(); lamp.shadow.map = null;
+    r.setPixelRatio(Math.min(devicePixelRatio || 1, NIV[n].px)); r.setSize(canvas.clientWidth, canvas.clientHeight, false); for (const a of [...anims]) if (a !== viaje) { a.f(1); anims.delete(a); a.fin?.(); }
+    if (tablero) ponTablero(tablero); if (jue[0]) ponFichas(jue[0], color, jue[1], pint0); esc.traverse(o => { if (o.material) o.material.needsUpdate = true; }); sombra();
+  }
+  let tAnt = 0, tiempos = [], bajar = false, par = 0;
+  function cronometro(t, sigue) { // mide solo cuadros seguidos de una animación
+    if (tAnt && t - tAnt < 400) tiempos.push(t - tAnt); tAnt = sigue ? t : 0; if (cal !== 'auto' || tiempos.length < 24) return;
+    const m = tiempos.sort((a, b) => a - b)[12]; tiempos = []; if (m > 27 && niv < 2) bajar = true;
+  }
   // ---- ciclo de dibujo: solo cuando algo cambia ----
   let sucio = true, pedido = 0, sombras = true; const sombra = () => { sombras = sucio = true; pedir(); };
   function pedir() { if (!pedido) pedido = requestAnimationFrame(cuadro); }
@@ -185,9 +201,9 @@ export function crearEscena(canvas) {
     for (const a of [...anims]) { if (performance.now() < a.t0) continue; const q = Math.min(1, Math.max(0, (performance.now() - a.t0) / a.ms)); a.f(q); if (q >= 1) { anims.delete(a); a.fin?.(); } }
     if (G.estrellas.children.length && !quieto) { G.estrellas.children.forEach((m, i) => { m.rotation.y = t / 700 + i; m.position.y = .48 + Math.sin(t / 420 + i) * .05; }); sombras = sucio = true; }
     if (!viaje && ctl.update()) sucio = true;
-    if (mov) sombras = sucio = true;
+    if (mov) { sucio = true; if (niv < 2 || !anims.size || ++par % 2) sombras = true; }
     if (sucio) { sucio = false; const dc = cam.position.length(); esc.fog.near = dc + 5; esc.fog.far = dc + 32; r.shadowMap.needsUpdate = sombras; sombras = false; r.render(esc, cam); }
-    if (anims.size || (G.estrellas.children.length && !quieto)) pedir();
+    const sigue = anims.size > 0 || (G.estrellas.children.length > 0 && !quieto); cronometro(t || performance.now(), sigue || !!ini); if (sigue) pedir(); else if (bajar && !ini) { bajar = false; ponNivel(niv + 1); }
   }
 
   // ---- toques ----
@@ -226,6 +242,6 @@ export function crearEscena(canvas) {
     }
     retratando = false; r.setRenderTarget(null); rt.dispose(); sucio = true; pedir(); return out;
   }
-  const api = { estandarte, numeros, nube: (s, c) => nube(X(s), .3, Z(s), c, 14, .6), accion: v => { accion = v; }, poner, marcar, flechas, estrellas, festejar, ponTablero, ponFichas, coordenadas, camara, medir, lado, retratos, vista: v => { vista = v; luz(); ctl.minPolarAngle = 0; camara(); }, get frente() { return frente; }, dibujar: () => { sucio = sombras = true; cuadro(performance.now()); }, _: { cam, r, esc, en, ctl } };
+  const api = { calidad: c => { cal = c; tiempos = []; ponNivel(inicial(c)); }, get nivel() { return niv; }, fijar: v => { ctl.enableRotate = ctl.enableZoom = !v; if (v) { const d = ctl.enableDamping; ctl.enableDamping = false; ctl.update(); ctl.enableDamping = d; } }, estandarte, numeros, nube: (s, c) => nube(X(s), .3, Z(s), c, 14, .6), accion: v => { accion = v; }, poner, marcar, flechas, estrellas, festejar, ponTablero, ponFichas, coordenadas, camara, medir, lado, retratos, vista: v => { vista = v; luz(); ctl.minPolarAngle = 0; camara(); }, get frente() { return frente; }, dibujar: () => { sucio = sombras = true; cuadro(performance.now()); }, _: { cam, r, esc, en, ctl } };
   return api;
 }
